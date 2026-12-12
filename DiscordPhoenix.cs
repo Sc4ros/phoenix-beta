@@ -366,7 +366,7 @@ sealed class PhoenixForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        Native.StyleWindow(Handle, Color.FromArgb(255, 214, 140));
+        Native.StyleWindow(Handle, Color.FromArgb(120, 44, 24));
     }
 
     // ---------- Ressources ----------
@@ -873,11 +873,11 @@ sealed class PhoenixForm : Form
         if (h > 0.01)
             using (GraphicsPath p = Gfx.RoundRect(r, F(8)))
             using (var b = new SolidBrush(close
-                ? Color.FromArgb((int)(80 * h), 150, 30, 12)
-                : Color.FromArgb((int)(45 * h), 80, 24, 10)))
+                ? Color.FromArgb((int)(200 * h), 196, 52, 36)
+                : Color.FromArgb((int)(28 * h), 255, 230, 214)))
                 g.FillPath(b, p);
 
-        using (var pen = new Pen(Color.FromArgb(220, 92, 32, 14), F(1.5f)))
+        using (var pen = new Pen(Color.FromArgb(200, 255, 226, 210), F(1.5f)))
         {
             pen.StartCap = LineCap.Round;
             pen.EndCap = LineCap.Round;
@@ -936,15 +936,15 @@ static class Gfx
         return Color.FromArgb(a, c.R, c.G, c.B);
     }
 
-    // Fond sombre avec une lueur de feu sur les bords (jaune dans les coins, puis orange, rouge, noir).
+    // Fond sombre avec une lueur chaude et discrète sur les bords.
     public static Bitmap Fire(int w, int h, float s)
     {
-        double[] stops = { 0, 7, 19, 38, 66, 104, 180 };
+        double[] stops = { 0, 6, 18, 40, 80, 150 };
         double[,] colors = {
-            { 255, 224, 142 }, { 251, 170, 82 }, { 237, 101, 46 }, { 168, 44, 22 },
-            { 80, 19, 12 }, { 32, 10, 7 }, { 15, 6, 5 } };
+            { 168, 62, 30 }, { 120, 40, 20 }, { 70, 22, 13 }, { 34, 11, 8 },
+            { 19, 7, 6 }, { 14, 6, 5 } };
         int n = stops.Length;
-        double radius = 118 * s, hw = w / 2.0, hh = h / 2.0;
+        double radius = 40 * s, hw = w / 2.0, hh = h / 2.0;
         var rnd = new Random(1234);
         int[] px = new int[w * h];
 
