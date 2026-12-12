@@ -280,7 +280,7 @@ static class DiscordInstall
 sealed class PhoenixForm : Form
 {
     // Dimensions de référence (à 100 % d'échelle), multipliées par S à l'affichage.
-    const float W = 460, H = 600, IconSize = 120;
+    const float W = 460, H = 600, IconSize = 136;
 
     enum Hit { None, Primary, Secondary, Minimize, Close }
 
@@ -295,7 +295,8 @@ sealed class PhoenixForm : Form
     readonly StringFormat typoCentered;
 
     Bitmap background, icon;
-    Bitmap[] iconGlow, ambientGlow;
+    Bitmap[] iconGlow, ambientGlow, buttonGlow;
+    float buttonGlowWidth;
     Font titleFont, subtitleFont, chipFont, buttonFont, hintFont, secondaryFont;
 
     // État de Discord
@@ -338,8 +339,7 @@ sealed class PhoenixForm : Form
         ClientSize = new Size(Px(W), Px(H));
 
         CreateAssets();
-        iconRect = new RectangleF(F((W - IconSize) / 2), F(100), F(IconSize), F(IconSize));
-        primaryRect = new RectangleF(F((W - 240) / 2), F(386), F(240), F(46));
+        iconRect = new RectangleF(F((W - IconSize) / 2), F(88), F(IconSize), F(IconSize));
         hintRect = new RectangleF(F(40), F(442), F(W - 80), F(40));
         minRect = new RectangleF(F(W - 82), F(12), F(32), F(28));
         closeRect = new RectangleF(F(W - 46), F(12), F(32), F(28));
@@ -366,7 +366,7 @@ sealed class PhoenixForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        Native.StyleWindow(Handle, Color.FromArgb(120, 44, 24));
+        Native.StyleWindow(Handle, Color.FromArgb(240, 168, 104));
     }
 
     // ---------- Ressources ----------
@@ -375,43 +375,11 @@ sealed class PhoenixForm : Form
     {
         background = Gfx.Fire(Px(W), Px(H), S);
 
-        int size = Px(IconSize);
-        float radius = size * 0.225f;
-        icon = new Bitmap(size, size, PixelFormat.Format32bppPArgb);
-        using (Graphics g = Graphics.FromImage(icon))
-        {
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("phoenix.png"))
-            {
-                if (s != null)
-                    using (var src = new Bitmap(s)) g.DrawImage(src, new Rectangle(0, 0, size, size));
-                else
-                    using (GraphicsPath p = Gfx.RoundRect(new RectangleF(0, 0, size, size), radius))
-                    using (var b = new SolidBrush(Color.FromArgb(214, 66, 44)))
-                        g.FillPath(b, p);
-            }
-            // Reflet façon verre et liseré clair
-            using (GraphicsPath p = Gfx.RoundRect(new RectangleF(0.5f, 0.5f, size - 1, size - 1), radius))
-            {
-                using (var shine = new LinearGradientBrush(new RectangleF(0, -1, size, size + 2),
-                    Color.FromArgb(64, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
-                {
-                    var blend = new Blend(3);
-                    blend.Positions = new[] { 0f, 0.55f, 1f };
-                    blend.Factors = new[] { 0f, 1f, 1f };
-                    shine.Blend = blend;
-                    g.FillPath(shine, p);
-                }
-                using (var pen = new Pen(Color.FromArgb(80, 255, 232, 214), Math.Max(1f, S)))
-                    g.DrawPath(pen, p);
-            }
-        }
+        icon = CreateIcon(Px(IconSize));
 
         SizeF iconBox = new SizeF(F(IconSize), F(IconSize));
-        iconGlow = Gfx.GlowLevels(iconBox, F(IconSize * 0.225f), F(18), Color.FromArgb(255, 255, 92, 48), 24);
-        ambientGlow = Gfx.GlowLevels(iconBox, F(IconSize * 0.225f), F(42), Color.FromArgb(255, 255, 70, 30), 10);
+        iconGlow = Gfx.GlowLevels(iconBox, F(IconSize * 0.235f), F(14), Color.FromArgb(255, 255, 104, 64), 24);
+        ambientGlow = Gfx.GlowLevels(iconBox, F(IconSize * 0.235f), F(36), Color.FromArgb(255, 255, 84, 44), 10);
 
         titleFont = MakeFont(36, "Bold");
         subtitleFont = MakeFont(14, "Regular");
@@ -419,6 +387,67 @@ sealed class PhoenixForm : Form
         buttonFont = MakeFont(15, "SemiBold");
         hintFont = MakeFont(12.5f, "Regular");
         secondaryFont = MakeFont(13, "Medium");
+    }
+
+    // Icône : carré arrondi en dégradé rouge, logo blanc (repris de phoenix.png, sans le
+    // quadrillage) avec une légère ombre, et un liseré clair.
+    Bitmap CreateIcon(int size)
+    {
+        float radius = size * 0.235f;
+        RectangleF box = new RectangleF(0, 0, size, size);
+
+        // Masque du logo : les pixels blancs de phoenix.png
+        float[] logo = null;
+        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("phoenix.png"))
+        {
+            if (s != null)
+            {
+                using (var src = new Bitmap(s))
+                using (var scaled = new Bitmap(size, size, PixelFormat.Format32bppArgb))
+                {
+                    using (Graphics g = Graphics.FromImage(scaled))
+                    {
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        g.DrawImage(src, new Rectangle(0, 0, size, size));
+                    }
+                    int[] px = Gfx.ReadPixels(scaled);
+                    logo = new float[px.Length];
+                    for (int i = 0; i < px.Length; i++)
+                    {
+                        int a = (px[i] >> 24) & 0xFF, r = (px[i] >> 16) & 0xFF, gr = (px[i] >> 8) & 0xFF, b = px[i] & 0xFF;
+                        int lowest = Math.Min(r, Math.Min(gr, b));
+                        logo[i] = (float)(Clamp01((lowest - 150) / 90.0) * a / 255.0);
+                    }
+                }
+            }
+        }
+
+        var result = new Bitmap(size, size, PixelFormat.Format32bppPArgb);
+        using (Graphics g = Graphics.FromImage(result))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+
+            using (GraphicsPath p = Gfx.RoundRect(box, radius))
+            using (var fill = new LinearGradientBrush(Inflate(box), Color.FromArgb(232, 66, 46), Color.FromArgb(197, 88, 66), LinearGradientMode.Vertical))
+                g.FillPath(fill, p);
+
+            if (logo != null)
+            {
+                using (Bitmap shadow = Gfx.MaskBitmap(logo, size, size, Color.FromArgb(120, 26, 14), Color.FromArgb(120, 26, 14), 0.45, Math.Max(1, size / 70)))
+                    g.DrawImage(shadow, new Rectangle(0, (int)Math.Round(size * 0.02f), size, size));
+                using (Bitmap mark = Gfx.MaskBitmap(logo, size, size, Color.White, Color.FromArgb(236, 192, 188), 1.0, 0))
+                    g.DrawImage(mark, new Rectangle(0, 0, size, size));
+            }
+
+            using (GraphicsPath p = Gfx.RoundRect(new RectangleF(0.5f, 0.5f, size - 1, size - 1), radius))
+            using (var rim = new LinearGradientBrush(Inflate(box), Color.FromArgb(60, 255, 214, 196), Color.FromArgb(130, 255, 196, 176), LinearGradientMode.Vertical))
+            using (var pen = new Pen(rim, Math.Max(1f, S)))
+                g.DrawPath(pen, p);
+        }
+        return result;
     }
 
     // Police de Discord : gg sans est propriétaire et n'est pas fournie sous forme de fichier.
@@ -508,6 +537,16 @@ sealed class PhoenixForm : Form
             SizeF chip = g.MeasureString(chipText, chipFont, PointF.Empty, StringFormat.GenericTypographic);
             float cw = chip.Width + F(46);
             chipRect = new RectangleF((F(W) - cw) / 2, F(326), cw, F(30));
+
+            // Bouton principal : largeur ajustée au texte, comme sur la référence
+            SizeF label = g.MeasureString(primaryText, buttonFont, PointF.Empty, StringFormat.GenericTypographic);
+            float bw = (float)Math.Ceiling(Math.Max(F(210), label.Width + F(64)));
+            primaryRect = new RectangleF((float)Math.Round((F(W) - bw) / 2), F(384), bw, F(46));
+            if (buttonGlow == null || buttonGlowWidth != bw)
+            {
+                buttonGlow = Gfx.GlowLevels(primaryRect.Size, F(10), F(12), Color.FromArgb(255, 255, 108, 64), 20);
+                buttonGlowWidth = bw;
+            }
 
             if (secondaryText != null)
             {
@@ -807,16 +846,20 @@ sealed class PhoenixForm : Form
             g.DrawString(chipText, chipFont, b, new RectangleF(r.X + F(30), r.Y, r.Width - F(46), r.Height), typoCentered);
     }
 
-    // Bouton plein, sobre, à la manière des boutons de Discord : couleur unie, coins arrondis,
-    // un peu plus clair au survol, un peu plus sombre au clic.
+    // Bouton rouge plein avec un fin liseré clair et un halo orangé, comme sur la référence.
+    // Un peu plus clair au survol, un peu plus sombre au clic.
     void DrawPrimary(Graphics g, RectangleF r, float op)
     {
         bool down = pressed == Hit.Primary && hover == Hit.Primary;
-        Color fill = Gfx.Lerp(Color.FromArgb(212, 66, 44), Color.FromArgb(226, 82, 58), hoverPrimary);
-        if (down) fill = Color.FromArgb(188, 56, 38);
-        Color track = Color.FromArgb(110, 36, 25);
+        double glow = busy ? 0.55 + 0.2 * breathe : 0.62 + 0.3 * hoverPrimary;
+        if (down) glow *= 0.8;
+        DrawGlow(g, buttonGlow, r, op * glow);
 
-        using (GraphicsPath p = Gfx.RoundRect(r, F(8)))
+        Color fill = Gfx.Lerp(Color.FromArgb(213, 87, 64), Color.FromArgb(224, 100, 76), hoverPrimary);
+        if (down) fill = Color.FromArgb(194, 74, 54);
+        Color track = Color.FromArgb(118, 42, 30);
+
+        using (GraphicsPath p = Gfx.RoundRect(r, F(10)))
         {
             if (busy && progressTarget >= 0)
             {
@@ -834,6 +877,8 @@ sealed class PhoenixForm : Form
                 if (busy) fill = Gfx.Lerp(fill, track, 0.3);
                 using (var b = new SolidBrush(Gfx.Fade(fill, op))) g.FillPath(b, p);
             }
+            using (var pen = new Pen(Gfx.Fade(Color.FromArgb(150, 246, 150, 124), op), Math.Max(1f, S)))
+                g.DrawPath(pen, p);
         }
 
         string label = busy ? busyText : primaryText;
@@ -873,11 +918,13 @@ sealed class PhoenixForm : Form
         if (h > 0.01)
             using (GraphicsPath p = Gfx.RoundRect(r, F(8)))
             using (var b = new SolidBrush(close
-                ? Color.FromArgb((int)(200 * h), 196, 52, 36)
-                : Color.FromArgb((int)(28 * h), 255, 230, 214)))
+                ? Color.FromArgb((int)(220 * h), 196, 52, 36)
+                : Color.FromArgb((int)(45 * h), 80, 24, 10)))
                 g.FillPath(b, p);
 
-        using (var pen = new Pen(Color.FromArgb(200, 255, 226, 210), F(1.5f)))
+        // Le coin est clair : traits foncés, qui passent en blanc sur la croix survolée
+        Color glyph = close ? Gfx.Lerp(Color.FromArgb(220, 92, 32, 14), Color.White, h) : Color.FromArgb(220, 92, 32, 14);
+        using (var pen = new Pen(glyph, F(1.5f)))
         {
             pen.StartCap = LineCap.Round;
             pen.EndCap = LineCap.Round;
@@ -936,27 +983,30 @@ static class Gfx
         return Color.FromArgb(a, c.R, c.G, c.B);
     }
 
-    // Fond sombre avec une lueur chaude et discrète sur les bords.
+    // Fond sombre avec une lueur de feu sur les bords : jaune pâle en haut, en bas et dans
+    // les coins, orange sur les côtés, puis un dégradé continu vers un centre bordeaux.
+    // Profil mesuré sur l'image de référence.
     public static Bitmap Fire(int w, int h, float s)
     {
-        double[] stops = { 0, 6, 18, 40, 80, 150 };
+        double[] stops = { 0, 0.06, 0.12, 0.20, 0.32, 0.45, 0.55, 0.65, 0.75, 0.88, 1.00, 1.15, 1.30, 1.45 };
         double[,] colors = {
-            { 168, 62, 30 }, { 120, 40, 20 }, { 70, 22, 13 }, { 34, 11, 8 },
-            { 19, 7, 6 }, { 14, 6, 5 } };
+            { 32, 11, 12 }, { 40, 14, 12 }, { 52, 18, 14 }, { 78, 29, 23 }, { 112, 44, 33 },
+            { 164, 68, 48 }, { 198, 84, 55 }, { 225, 104, 70 }, { 236, 124, 80 }, { 239, 158, 100 },
+            { 245, 195, 118 }, { 250, 222, 138 }, { 253, 245, 152 }, { 255, 254, 166 } };
         int n = stops.Length;
-        double radius = 40 * s, hw = w / 2.0, hh = h / 2.0;
+        double scale = w / 2.0;
         var rnd = new Random(1234);
         int[] px = new int[w * h];
 
         for (int y = 0; y < h; y++)
         {
-            double qy = Math.Abs(y + 0.5 - hh) - (hh - radius);
+            double dy = Math.Min(y + 0.5, h - y - 0.5) / scale;
+            double gv = 1.15 * Math.Exp(-dy / 0.26);               // haut et bas
             for (int x = 0; x < w; x++)
             {
-                // Distance au bord d'un rectangle arrondi, en pixels de référence
-                double qx = Math.Abs(x + 0.5 - hw) - (hw - radius);
-                double ox = Math.Max(qx, 0), oy = Math.Max(qy, 0);
-                double d = -(Math.Sqrt(ox * ox + oy * oy) + Math.Min(Math.Max(qx, qy), 0) - radius) / s;
+                double dx = Math.Min(x + 0.5, w - x - 0.5) / scale;
+                double gh = 0.88 * Math.Exp(-dx / 0.20);           // côtés
+                double d = Math.Sqrt(gh * gh + gv * gv);            // intensité de la lueur
 
                 double r, g, b;
                 if (d <= stops[0]) { r = colors[0, 0]; g = colors[0, 1]; b = colors[0, 2]; }
@@ -966,7 +1016,6 @@ static class Gfx
                     int i = 0;
                     while (d >= stops[i + 1]) i++;
                     double t = (d - stops[i]) / (stops[i + 1] - stops[i]);
-                    t = t * t * (3 - 2 * t);
                     r = colors[i, 0] + (colors[i + 1, 0] - colors[i, 0]) * t;
                     g = colors[i, 1] + (colors[i + 1, 1] - colors[i, 1]) * t;
                     b = colors[i, 2] + (colors[i + 1, 2] - colors[i, 2]) * t;
@@ -1064,7 +1113,28 @@ static class Gfx
         return v < 0 ? 0 : v > 255 ? 255 : (int)v;
     }
 
-    static int[] ReadPixels(Bitmap bmp)
+    // Transforme un masque (0..1) en image : couleur donnée par ligne, flou optionnel.
+    public static Bitmap MaskBitmap(float[] mask, int w, int h, Color top, Color bottom, double opacity, int blur)
+    {
+        int[] alpha = new int[w * h];
+        for (int i = 0; i < alpha.Length; i++) alpha[i] = (int)(mask[i] * 255 * opacity + 0.5);
+        if (blur > 0)
+            for (int pass = 0; pass < 2; pass++) { BlurRows(alpha, w, h, blur); BlurColumns(alpha, w, h, blur); }
+
+        int[] px = new int[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            Color c = Lerp(top, bottom, h > 1 ? (double)y / (h - 1) : 0);
+            for (int x = 0; x < w; x++)
+            {
+                int a = Math.Min(255, alpha[y * w + x]);
+                px[y * w + x] = (a << 24) | ((c.R * a / 255) << 16) | ((c.G * a / 255) << 8) | (c.B * a / 255);
+            }
+        }
+        return WritePixels(px, w, h, PixelFormat.Format32bppPArgb);
+    }
+
+    public static int[] ReadPixels(Bitmap bmp)
     {
         var rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
         BitmapData data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
