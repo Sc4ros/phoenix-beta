@@ -1,34 +1,60 @@
 # Discord Phoenix – Lanceur
 
-Petit lanceur Windows qui ouvre toujours Discord en mode **Phoenix**, la nouvelle version de Discord réécrite en Rust.
+Petit lanceur Windows pour **activer ou désactiver Phoenix**, la nouvelle version de Discord réécrite en Rust, et ouvrir Discord dans la bonne version.
 
-Un double-clic sur `Discord Phoenix.exe` suffit : plus besoin de passer par les paramètres de Discord pour basculer sur Phoenix.
-
----
-
-## Ce que fait le lanceur
-
-À chaque lancement, il suit ces étapes :
-
-1. **Discord n'est pas installé** sur le PC : il propose d'ouvrir la page de téléchargement officielle (`https://discord.com/download`).
-2. **Discord est installé mais pas Phoenix** : il demande s'il doit installer Phoenix. Si tu acceptes, il lance l'installeur officiel de Discord (`updater_bootstrap.exe --distribution phoenix`), qui télécharge Phoenix depuis les serveurs de Discord (environ 500 Mo).
-3. **Phoenix est installé** : il règle Discord sur Phoenix, puis lance Discord par le lanceur officiel.
-
-Le lanceur ne modifie aucun fichier de Discord, à part le petit fichier de réglage `launcher_settings.toml`. Il ne contient aucun fichier de Discord : tout passe par l'installation officielle déjà présente sur le PC.
+![Fenêtre du lanceur](screenshot.png)
 
 ---
 
-## Installation
+## La fenêtre
 
-Aucune installation n'est nécessaire. Place `Discord Phoenix.exe` où tu veux (Bureau, barre des tâches…) et lance-le.
+Au lancement de `Discord Phoenix.exe`, une petite fenêtre s'ouvre :
 
-Pour l'épingler à la barre des tâches : clic droit sur l'exe → **Afficher d'autres options** → **Épingler à la barre des tâches**.
+- **L'état actuel** : « Phoenix activé » ou « Version classique », avec le numéro de version installé.
+- **Le bouton principal** change selon la situation :
+  - **Passer à Phoenix** : active Phoenix et ouvre Discord.
+  - **Ouvrir Phoenix** : Phoenix est déjà activé, ouvre simplement Discord.
+  - **Redémarrer en Phoenix** : Discord est ouvert dans l'ancienne version et va redémarrer.
+  - **Installer Phoenix** : Phoenix n'est pas encore installé sur ce PC.
+- **Le lien du dessous** permet de revenir à la version classique ou de l'ouvrir.
+- **Un message** sous le bouton prévient avant tout ce qui a un effet visible : téléchargement d'environ 500 Mo, redémarrage de Discord s'il est ouvert, ou erreur.
+
+La fenêtre se ferme toute seule une fois Discord lancé. `Entrée` déclenche le bouton principal, `Échap` ferme la fenêtre, et on la déplace en la faisant glisser n'importe où.
+
+> Pourquoi redémarrer Discord ? Les deux versions peuvent tourner en même temps. Si l'ancienne version est ouverte, changer le réglage ne suffit pas : le lanceur la ferme puis rouvre Discord dans la bonne version.
+
+---
+
+## Options sans fenêtre
+
+Pratiques pour créer des raccourcis qui basculent en un clic :
+
+| Option | Effet |
+|---|---|
+| `--phoenix` | Passe à Phoenix et ouvre Discord |
+| `--classic` | Passe à la version classique et ouvre Discord |
+
+Exemple de raccourci : clic droit sur le Bureau → **Nouveau** → **Raccourci**, puis comme cible :
+
+```
+"C:\chemin\vers\Discord Phoenix.exe" --classic
+```
+
+Si la version demandée n'est pas installée, une boîte de dialogue demande s'il faut l'installer. L'installeur officiel de Discord s'affiche alors avec sa propre progression.
+
+---
+
+## Ce qui est installé et modifié
+
+- Pour installer une version manquante, le lanceur utilise l'installeur officiel de Discord (`updater_bootstrap.exe --distribution phoenix`, déjà présent sur le PC). Celui-ci télécharge depuis les serveurs de Discord.
+- Le seul fichier de Discord modifié est le petit fichier de réglage `launcher_settings.toml`.
+- Le lanceur ne contient aucun fichier de Discord.
 
 ---
 
 ## Configuration requise
 
-- Windows 10 ou 11
+- Windows 10 ou 11 (coins arrondis sous Windows 11)
 - .NET Framework 4, déjà inclus dans Windows
 - Discord **stable**, installé à l'emplacement par défaut : `%LOCALAPPDATA%\Discord`
 
@@ -36,21 +62,24 @@ Pour l'épingler à la barre des tâches : clic droit sur l'exe → **Afficher d
 
 ## Limites
 
-- **Discord PTB et Canary ne sont pas pris en charge** : ils s'installent dans d'autres dossiers (`DiscordPTB`, `DiscordCanary`).
-- **Phoenix doit être proposé par Discord.** Si Discord ne le propose pas encore pour un PC ou un compte, l'installation échoue. Le lanceur affiche alors un message d'erreur au lieu d'ouvrir l'ancien client sans prévenir.
+- **Discord PTB et Canary ne sont pas pris en charge** : ils s'installent dans d'autres dossiers.
+- **Phoenix doit être proposé par Discord.** Si Discord ne le propose pas encore pour un PC ou un compte, l'installation échoue et le lanceur affiche un message.
+- **Redémarrer Discord le ferme brutalement** : un appel vocal en cours serait coupé. Le lanceur prévient avant.
 - Phoenix est encore en phase de test chez Discord : des bugs sont possibles.
 
 ---
 
-## Revenir à l'ancien Discord
+## Police d'écriture
 
-Dans Discord : **Paramètres → Phoenix → Revenir à la version précédente**.
+Discord utilise sa propre police, **gg sans**, qui est propriétaire et n'est pas fournie sous forme de fichier. Le lanceur utilise donc la plus proche disponible sur le PC :
 
-Tu peux aussi ouvrir Discord par son raccourci habituel (menu Démarrer) après avoir fait ce changement. Le lanceur Phoenix, lui, remettra toujours Phoenix.
+1. **Inter**, si elle est installée ;
+2. **Noto Sans**, la police de secours prévue par Discord ;
+3. **Segoe UI**, présente sur tous les Windows.
 
 ---
 
-## Comment ça marche (détails techniques)
+## Comment ça marche
 
 Discord installe les deux clients côte à côte dans `%LOCALAPPDATA%\Discord` :
 
@@ -66,7 +95,9 @@ Le fichier `launcher_settings.toml` contient une seule ligne :
 distribution = "phoenix"   # ou "app" pour l'ancien client
 ```
 
-Le lanceur écrit `phoenix` dans ce fichier, puis démarre `Discord.exe` à la racine du dossier. Comme le dossier `phoenix-...` change de nom à chaque mise à jour, le lanceur ne pointe jamais directement dessus : il passe par le lanceur officiel, ce qui fonctionne même après une mise à jour.
+Le lanceur écrit la bonne valeur dans ce fichier, ferme Discord s'il tourne dans l'autre version, puis démarre le lanceur officiel `Discord.exe`. Comme le dossier `phoenix-...` change de nom à chaque mise à jour, le lanceur ne pointe jamais directement dessus.
+
+Une fois le réglage fait, le raccourci habituel de Discord ouvre aussi la bonne version.
 
 ---
 
@@ -76,15 +107,17 @@ Le lanceur écrit `phoenix` dans ce fichier, puis démarre `Discord.exe` à la r
 |---|---|
 | `DiscordPhoenix.cs` | Code source du lanceur (C#) |
 | `phoenix.ico` | Icône de l'exe (16 à 256 px) |
-| `phoenix.png` | Icône en grand format (1024 px) |
-| `Discord Phoenix.exe` | Le lanceur compilé |
+| `phoenix.png` | Icône en grand format, intégrée à la fenêtre |
+| `screenshot.png` | Capture d'écran de la fenêtre |
+
+L'exe compilé est publié dans les [Releases](../../releases).
 
 ### Recompiler
 
 Dans PowerShell, depuis le dossier du projet :
 
 ```powershell
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize /win32icon:phoenix.ico "/out:Discord Phoenix.exe" /r:System.Windows.Forms.dll /r:System.Core.dll DiscordPhoenix.cs
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize /win32icon:phoenix.ico /resource:phoenix.png "/out:Discord Phoenix.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll DiscordPhoenix.cs
 ```
 
 ---
